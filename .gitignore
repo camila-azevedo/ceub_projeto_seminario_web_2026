@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.test
+*.env
+!.env.example
+backend/src/generated/
+frontend/dev-dist/
+cypress/videos/
+cypress/screenshots/
