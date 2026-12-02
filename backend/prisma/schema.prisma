@@ -1,0 +1,238 @@
+// =============================================================================
+// CIMDP - Calculadora Inteligente de Manejo e Dosagem Preditiva
+// Modelo de dados (Prisma 7 + PostgreSQL)
+//
+// Padrão de nomes definido pelo professor: tbl + número + nome
+//   ex.: tbl_001_usuarios
+// No código TypeScript os modelos têm nomes legíveis (Usuario, Produto...) e o
+// @@map liga cada modelo à tabela com o nome padronizado no banco.
+//
+// Regras que o Prisma não escreve sozinho (CHECK, restrição de exclusão,
+// triggers) estão na migration 20261202000200_regras_de_integridade.
+// =============================================================================
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ----------------------------------------------------------------- enums
+
+enum PerfilUsuario {
+  ADMIN       // dona da loja: tudo, inclusive usuários
+  FUNCIONARIO // balcão: produtos, regras e relatórios
+
+  @@map("perfil_usuario")
+}
+
+enum TipoEspecie {
+  ANIMAL  // medida informada: peso em kg
+  CULTURA // medida informada: área em m²
+
+  @@map("tipo_especie")
+}
+
+enum CategoriaProduto {
+  RACAO
+  MEDICAMENTO
+  ADUBO
+  SUPLEMENTO
+
+  @@map("categoria_produto")
+}
+
+enum UnidadeDose {
+  G
+  ML
+  COMPRIMIDO
+
+  @@map("unidade_dose")
+}
+
+enum BaseCalculo {
+  POR_UNIDADE_DE_MEDIDA // dose × kg (ou × m²)
+  FIXA                  // dose fixa para toda a faixa
+
+  @@map("base_calculo")
+}
+
+enum StatusLembrete {
+  PENDENTE
+  ENVIANDO
+  ENVIADO
+  FALHOU
+  CANCELADO
+
+  @@map("status_lembrete")
+}
+
+// ----------------------------------------------------------------- tabelas
+
+/// Dona e funcionários que acessam o painel da loja
+model Usuario {
+  id           String        @id @default(uuid()) @db.Uuid
+  nome         String        @db.VarChar(120)
+  email        String        @unique @db.VarChar(160)
+  senhaHash    String        @map("senha_hash") @db.VarChar(72)
+  perfil       PerfilUsuario @default(FUNCIONARIO)
+  ativo        Boolean       @default(true)
+  criadoEm     DateTime      @default(now()) @map("criado_em") @db.Timestamptz(3)
+
+  regrasValidadas RegraDosagem[]
+
+  @@map("tbl_001_usuarios")
+}
+
+/// Espécies de animais e culturas de horta atendidas
+model Especie {
+  id    Int         @id @default(autoincrement())
+  nome  String      @unique @db.VarChar(60)
+  tipo  TipoEspecie
+
+  regras    RegraDosagem[]
+  calculos  Calculo[]
+
+  @@map("tbl_002_especies")
+}
+
+/// Produtos vendidos na loja que precisam de orientação de dosagem
+model Produto {
+  id                 String           @id @default(uuid()) @db.Uuid
+  nome               String           @db.VarChar(120)
+  marca              String           @db.VarChar(80)
+  categoria          CategoriaProduto
+  /// Quantidade de produto dentro da embalagem, na mesma unidade da dose
+  conteudoEmbalagem  Decimal          @map("conteudo_embalagem") @db.Decimal(10, 2)
+  unidade            UnidadeDose
+  descricao          String?          @db.VarChar(500)
+  ativo              Boolean          @default(true)
+  criadoEm           DateTime         @default(now()) @map("criado_em") @db.Timestamptz(3)
+
+  regras    RegraDosagem[]
+  calculos  Calculo[]
+  qrcodes   QrCode[]
+
+  @@index([categoria, ativo])
+  @@map("tbl_003_produtos")
+}
+
+/// Tabela de dosagem copiada da bula/embalagem e conferida pela loja
+model RegraDosagem {
+  id             String      @id @default(uuid()) @db.Uuid
+  produtoId      String      @map("produto_id") @db.Uuid
+  especieId      Int         @map("especie_id")
+  /// Faixa de peso (kg) ou de área (m²) em que a regra vale: [mínimo, máximo)
+  faixaMin       Decimal     @map("faixa_min") @db.Decimal(8, 2)
+  faixaMax       Decimal     @map("faixa_max") @db.Decimal(8, 2)
+  baseCalculo    BaseCalculo @map("base_calculo")
+  doseValor      Decimal     @map("dose_valor") @db.Decimal(10, 3)
+  vezesPorDia    Int         @default(1) @map("vezes_por_dia") @db.SmallInt
+  /// Intervalo entre aplicações (1 = todo dia; 30 = mensal; 90 = trimestral)
+  intervaloDias  Int         @default(1) @map("intervalo_dias") @db.SmallInt
+  /// De onde a regra foi tirada (obrigatório): "Bula do fabricante, item 4"
+  fonte          String      @db.VarChar(200)
+  validadoPorId  String      @map("validado_por_id") @db.Uuid
+  validadoEm     DateTime    @default(now()) @map("validado_em") @db.Timestamptz(3)
+  ativa          Boolean     @default(true)
+
+  produto     Produto   @relation(fields: [produtoId], references: [id])
+  especie     Especie   @relation(fields: [especieId], references: [id])
+  validadoPor Usuario   @relation(fields: [validadoPorId], references: [id])
+  calculos    Calculo[]
+
+  @@index([produtoId, especieId])
+  @@map("tbl_004_regras_dosagem")
+}
+
+/// Clientes que aceitaram receber lembretes no WhatsApp (LGPD: só o necessário)
+model Cliente {
+  id                 String    @id @default(uuid()) @db.Uuid
+  nome               String    @db.VarChar(80)
+  /// Formato E.164 sem o "+": 55 + DDD + número
+  whatsapp           String    @unique @db.VarChar(13)
+  consentimento      Boolean   @default(false)
+  consentimentoEm    DateTime? @map("consentimento_em") @db.Timestamptz(3)
+  /// Token do link "parar de receber mensagens" (não é o id do cliente)
+  tokenDescadastro   String    @unique @default(uuid()) @map("token_descadastro") @db.Uuid
+  criadoEm           DateTime  @default(now()) @map("criado_em") @db.Timestamptz(3)
+
+  calculos   Calculo[]
+  lembretes  Lembrete[]
+
+  @@map("tbl_005_clientes")
+}
+
+/// Cada cálculo feito pela calculadora. Guarda uma "foto" do resultado para
+/// o histórico continuar correto mesmo se a regra mudar depois.
+model Calculo {
+  id                 String      @id @default(uuid()) @db.Uuid
+  produtoId          String      @map("produto_id") @db.Uuid
+  especieId          Int         @map("especie_id")
+  regraId            String      @map("regra_id") @db.Uuid
+  clienteId          String?     @map("cliente_id") @db.Uuid
+  qrcodeId           String?     @map("qrcode_id") @db.Uuid
+  /// Peso por animal (kg) ou área (m²) informada pelo cliente
+  medida             Decimal     @db.Decimal(8, 2)
+  quantidade         Int         @default(1)
+  dosePorAplicacao   Decimal     @map("dose_por_aplicacao") @db.Decimal(10, 3)
+  unidade            UnidadeDose
+  vezesPorDia        Int         @map("vezes_por_dia") @db.SmallInt
+  intervaloDias      Int         @map("intervalo_dias") @db.SmallInt
+  duracaoDias        Int         @map("duracao_dias")
+  dataTermino        DateTime    @map("data_termino") @db.Date
+  criadoEm           DateTime    @default(now()) @map("criado_em") @db.Timestamptz(3)
+
+  produto  Produto      @relation(fields: [produtoId], references: [id])
+  especie  Especie      @relation(fields: [especieId], references: [id])
+  regra    RegraDosagem @relation(fields: [regraId], references: [id])
+  cliente  Cliente?     @relation(fields: [clienteId], references: [id])
+  qrcode   QrCode?      @relation(fields: [qrcodeId], references: [id])
+  lembrete Lembrete?
+
+  @@index([produtoId, criadoEm])
+  @@map("tbl_006_calculos")
+}
+
+/// Lembrete de recompra enviado pelo WhatsApp
+model Lembrete {
+  id            String         @id @default(uuid()) @db.Uuid
+  /// UNIQUE: um cálculo gera no máximo um lembrete
+  calculoId     String         @unique @map("calculo_id") @db.Uuid
+  clienteId     String         @map("cliente_id") @db.Uuid
+  enviarEm      DateTime       @map("enviar_em") @db.Timestamptz(3)
+  status        StatusLembrete @default(PENDENTE)
+  tentativas    Int            @default(0) @db.SmallInt
+  ultimoErro    String?        @map("ultimo_erro") @db.VarChar(300)
+  enviadoEm     DateTime?      @map("enviado_em") @db.Timestamptz(3)
+  criadoEm      DateTime       @default(now()) @map("criado_em") @db.Timestamptz(3)
+
+  calculo  Calculo @relation(fields: [calculoId], references: [id])
+  cliente  Cliente @relation(fields: [clienteId], references: [id])
+
+  @@index([status, enviarEm])
+  @@map("tbl_007_lembretes")
+}
+
+/// QR Codes impressos e colados no balcão / na prateleira
+model QrCode {
+  id           String    @id @default(uuid()) @db.Uuid
+  /// Código curto que vai na URL: /q/{codigo}
+  codigo       String    @unique @db.VarChar(16)
+  descricao    String    @db.VarChar(120)
+  /// Se preenchido, o QR já abre a calculadora com esse produto
+  produtoId    String?   @map("produto_id") @db.Uuid
+  leituras     Int       @default(0)
+  ultimaLeitura DateTime? @map("ultima_leitura") @db.Timestamptz(3)
+  ativo        Boolean   @default(true)
+  criadoEm     DateTime  @default(now()) @map("criado_em") @db.Timestamptz(3)
+
+  produto  Produto?  @relation(fields: [produtoId], references: [id])
+  calculos Calculo[]
+
+  @@map("tbl_008_qrcodes")
+}
