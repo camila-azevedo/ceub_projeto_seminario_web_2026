@@ -4,7 +4,7 @@
 services:
   # API NestJS
   - type: web
-    name: cimdp-api
+    name: cimdp-dw-api
     runtime: node
     plan: free
     rootDir: backend
@@ -29,7 +29,7 @@ services:
 
   # Front-end React (site estático, não "dorme")
   - type: web
-    name: cimdp-site
+    name: cimdp-dw-site
     runtime: static
     rootDir: frontend
     buildCommand: npm ci && npm run build
