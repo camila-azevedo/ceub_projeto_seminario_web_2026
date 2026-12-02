@@ -2,7 +2,7 @@
 
 Sistema web para agropecuárias de pequeno porte. O cliente lê um **QR Code** no balcão, informa o peso do animal (ou a área da horta) e recebe a **dose certa** de ração, medicamento, suplemento ou adubo, além de **quanto tempo a embalagem dura**. Se quiser, recebe um **lembrete no WhatsApp** alguns dias antes de o produto acabar.
 
-> Projeto construído para fins didáticos, aplicado na disciplina de Desenvolvimento Web (CEUB). A aplicação está disponível e hospedada em https://cimdp-dw-site.onrender.com/
+> Projeto construído para fins didáticos, aplicado na disciplina de Desenvolvimento Web (CEUB). A aplicação está disponível e hospedada em https://cimdp-dw-site.onrender.com/.
 > **Produtos, marcas e doses do seed são fictícios.** Não use como orientação real.
 
 ## Stack (orientações do professor)
