@@ -1,0 +1,111 @@
+@import 'tailwindcss';
+@import '@fontsource/atkinson-hyperlegible/400.css';
+@import '@fontsource/atkinson-hyperlegible/700.css';
+@import '@fontsource-variable/archivo/wdth.css';
+
+/*
+  Identidade visual do CIMDP
+  - Atkinson Hyperlegible: fonte criada para leitura fácil por pessoas com baixa visão
+  - Archivo condensada e pesada: só para os números da dose, como a etiqueta de um saco de ração
+  - Verde de pasto, amarelo de milho e tinta verde-escura
+*/
+@theme {
+  --font-sans: 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --font-etiqueta: 'Archivo Variable', 'Arial Narrow', sans-serif;
+
+  --color-fundo: #f3f5ef;
+  --color-papel: #ffffff;
+  --color-tinta: #1b2a1f;
+  --color-tinta-suave: #4a5a4e;
+  --color-pasto: #2f6b3a;
+  --color-pasto-escuro: #234f2b;
+  --color-pasto-claro: #e3ecdf;
+  --color-milho: #e9b824;
+  --color-milho-claro: #fbf0c9;
+  --color-linha: #cfd8c9;
+  --color-alerta: #7a4f00;
+  --color-alerta-fundo: #fff4d6;
+  --color-erro: #a3261b;
+  --color-erro-fundo: #fdecea;
+}
+
+@layer base {
+  html {
+    background: var(--color-fundo);
+    color: var(--color-tinta);
+    font-family: var(--font-sans);
+    font-size: 112.5%; /* 18px: leitura confortável em pé no balcão */
+    line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-milho);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .etiqueta-numero {
+    font-family: var(--font-etiqueta);
+    font-stretch: 62%;
+    font-weight: 850;
+    line-height: 0.9;
+    letter-spacing: -0.01em;
+  }
+
+  .campo {
+    @apply w-full rounded-lg border-2 border-linha bg-papel px-3 py-2.5 text-lg text-tinta;
+  }
+  .campo:focus {
+    @apply border-pasto outline-none;
+  }
+  .campo[aria-invalid='true'] {
+    @apply border-erro;
+  }
+
+  .botao {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-pasto px-5 py-2.5 text-lg font-bold text-white;
+  }
+  .botao:hover {
+    @apply bg-pasto-escuro;
+  }
+  .botao:disabled {
+    @apply cursor-not-allowed opacity-60;
+  }
+  .botao-secundario {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border-2 border-pasto bg-papel px-5 py-2 text-lg font-bold text-pasto;
+  }
+  .botao-secundario:hover {
+    @apply bg-pasto-claro;
+  }
+
+  .link {
+    @apply font-bold text-pasto underline decoration-2 underline-offset-2;
+  }
+}
+
+/* Na impressão de QR Codes, só o cartaz aparece */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .imprimir,
+  .imprimir * {
+    visibility: visible;
+  }
+  .imprimir {
+    position: absolute;
+    inset: 0;
+  }
+}

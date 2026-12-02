@@ -1,0 +1,47 @@
+# Publicação no Render (plano gratuito).
+# No Render: New > Blueprint > escolha este repositório. Ele cria a API e o site.
+# As variáveis marcadas com "sync: false" são preenchidas na tela do Render.
+services:
+  # API NestJS
+  - type: web
+    name: cimdp-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci && npx prisma generate && npx prisma migrate deploy && npx prisma db seed && npm run build
+    startCommand: npm run start:prod
+    healthCheckPath: /api/saude
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Conexão do Neon SEM pooling (a opção "Connection pooling" desligada)
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_URL_MIGRATIONS
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      # Endereço do site, ex.: https://cimdp-site.onrender.com
+      - key: FRONTEND_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+
+  # Front-end React (site estático, não "dorme")
+  - type: web
+    name: cimdp-site
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: CYPRESS_INSTALL_BINARY
+        value: "0"
+      # Endereço da API com /api no fim, ex.: https://cimdp-api.onrender.com/api
+      - key: VITE_API_URL
+        sync: false
+    routes:
+      # Rotas do React (/q/RACAOCAO, /loja...) abrem o index.html
+      - type: rewrite
+        source: /*
+        destination: /index.html
